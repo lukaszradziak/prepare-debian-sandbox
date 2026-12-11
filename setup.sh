@@ -6,30 +6,24 @@ DEV_USER=dev
 DEV_HOME=/home/dev
 NVM_VERSION=v0.40.8
 PROFILE_CHOICE=
-DOCKER_CHOICE=
-DOCKER_GROUP_CHOICE=
 ASSUME_YES=0
 DOCKER_STATUS=not-selected
 CURRENT_STEP=start
 
 usage() {
   cat <<'HELP'
-Usage: bash setup.sh [--profile base|dev] [--docker yes|no] [--docker-group yes|no] [--yes]
+Usage: bash setup.sh [--profile base|dev] [--yes]
 
-Without options, the script asks questions step by step on /dev/tty.
---yes uses defaults: dev profile, no Docker, no docker group.
+Without options, the script asks which profile to install on /dev/tty.
+--yes selects the dev profile by default.
 HELP
 }
 
 while (($#)); do
   case "$1" in
-    --profile|--docker|--docker-group)
+    --profile)
       [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
-      case "$1" in
-        --profile) PROFILE_CHOICE=$2 ;;
-        --docker) DOCKER_CHOICE=$2 ;;
-        --docker-group) DOCKER_GROUP_CHOICE=$2 ;;
-      esac
+      PROFILE_CHOICE=$2
       shift 2 ;;
     --yes) ASSUME_YES=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -38,8 +32,6 @@ while (($#)); do
 done
 
 case "$PROFILE_CHOICE" in ''|base|dev) ;; *) echo 'Invalid --profile' >&2; exit 2 ;; esac
-case "$DOCKER_CHOICE" in ''|yes|no) ;; *) echo 'Invalid --docker' >&2; exit 2 ;; esac
-case "$DOCKER_GROUP_CHOICE" in ''|yes|no) ;; *) echo 'Invalid --docker-group' >&2; exit 2 ;; esac
 
 if [[ $EUID -ne 0 ]]; then echo 'Run as root inside the Debian CT.' >&2; exit 1; fi
 # shellcheck disable=SC1091
@@ -48,7 +40,7 @@ if [[ ${ID:-} != debian || ${VERSION_ID:-} != 13 || ${VERSION_CODENAME:-} != tri
   echo 'This script supports Debian 13 Trixie only.' >&2; exit 1
 fi
 if [[ ! -r /dev/tty && $ASSUME_YES -eq 0 ]]; then
-  echo 'Interactive mode needs a terminal. Use --yes with optional flags.' >&2; exit 1
+  echo 'Interactive mode needs a terminal. Use --yes with optional --profile.' >&2; exit 1
 fi
 
 step() { CURRENT_STEP=$1; printf '\n==> %s\n' "$1"; }
@@ -60,37 +52,20 @@ ask() {
     read -r -p "$1" answer </dev/tty
     case "${answer:-$2}" in
       "$2"|"$3") REPLY="${answer:-$2}"; return ;;
-      *) printf 'Choose %s or %s.\n' "$2" "$3" ;;
+      *) printf 'Wybierz %s albo %s.\n' "$2" "$3" ;;
     esac
   done
 }
 
-printf 'Debian 13 sandbox setup\n'
+printf 'Debian 13 sandbox\n\n'
+printf 'Base: Git/LFS, SSH, narzędzia terminalowe i sieciowe, użytkownik dev.\n'
+printf 'Dev: wszystko z Base + Node LTS, Python, kompilatory, Codex, Claude i Docker.\n'
 if [[ -z $PROFILE_CHOICE ]]; then
   if ((ASSUME_YES)); then PROFILE_CHOICE=dev
-  else ask 'Profile [base/dev] (dev): ' dev base; PROFILE_CHOICE=$REPLY; fi
-fi
-if [[ -z $DOCKER_CHOICE ]]; then
-  if ((ASSUME_YES)); then DOCKER_CHOICE=no
-  else ask 'Install Docker? [no/yes] (no): ' no yes; DOCKER_CHOICE=$REPLY; fi
-fi
-if [[ $DOCKER_CHOICE == yes && -z $DOCKER_GROUP_CHOICE ]]; then
-  if ((ASSUME_YES)); then DOCKER_GROUP_CHOICE=no
-  else
-    printf 'The docker group gives dev root-equivalent access inside the CT.\n'
-    ask 'Add dev to docker group? [no/yes] (no): ' no yes
-    DOCKER_GROUP_CHOICE=$REPLY
-  fi
-fi
-if [[ $DOCKER_CHOICE == no && $DOCKER_GROUP_CHOICE == yes ]]; then
-  echo '--docker-group yes requires --docker yes' >&2; exit 2
+  else ask 'Który profil? [base/dev] (dev): ' dev base; PROFILE_CHOICE=$REPLY; fi
 fi
 
-printf '\nPlan: %s profile, Docker: %s, docker group: %s\n' "$PROFILE_CHOICE" "$DOCKER_CHOICE" "${DOCKER_GROUP_CHOICE:-no}"
-if ((!ASSUME_YES)); then
-  ask 'Proceed? [yes/no] (yes): ' yes no
-  [[ $REPLY == yes ]] || { echo 'Cancelled.'; exit 0; }
-fi
+printf '\nWybrany profil: %s\n' "$PROFILE_CHOICE"
 
 step 'Update and upgrade Debian'
 export DEBIAN_FRONTEND=noninteractive
@@ -163,11 +138,11 @@ PROFILE
   trap - EXIT
 fi
 
-if [[ $DOCKER_CHOICE == yes ]]; then
+if [[ $PROFILE_CHOICE == dev ]]; then
   step 'Install Docker from the official apt repository'
   for pkg in docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc; do
     if dpkg-query -W -f='${db:Status-Abbrev}' "$pkg" 2>/dev/null | grep -q '^ii'; then
-      echo "Conflicting package installed: $pkg. Remove it manually and rerun with Docker enabled." >&2
+      echo "Conflicting package installed: $pkg. Remove it manually and rerun the dev profile." >&2
       exit 1
     fi
   done
@@ -184,7 +159,7 @@ Signed-By: /etc/apt/keyrings/docker.asc
 SOURCES
   apt-get update
   apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  if [[ $DOCKER_GROUP_CHOICE == yes ]]; then usermod -aG docker "$DEV_USER"; fi
+  usermod -aG docker "$DEV_USER"
   DOCKER_STATUS=installed
   if command -v systemctl >/dev/null 2>&1; then
     if systemctl enable --now docker && systemctl is-active --quiet docker; then
@@ -201,6 +176,6 @@ printf 'Base: Git/LFS, SSH, network and shell tools installed.\n'
 if [[ $PROFILE_CHOICE == dev ]]; then
   printf 'Dev: NVM/Node LTS, npm/npx/pnpm, Python/pip/venv/pipx/uv, build tools, Codex and Claude installed.\n'
   printf 'Open a new dev shell to load NVM and ~/.local/bin.\n'
+  printf 'Open a new dev session to use Docker without sudo.\n'
 fi
 printf 'Debian fd command is fdfind.\n'
-if [[ $DOCKER_GROUP_CHOICE == yes ]]; then printf 'Open a new dev session for docker group membership.\n'; fi

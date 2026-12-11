@@ -9,7 +9,7 @@ curl -fsSLo /tmp/setup.sh \
 bash /tmp/setup.sh
 ```
 
-Kreator zapyta o profil **Base** lub **Dev** oraz opcjonalnego Dockera. Na początku aktualizuje system, a na końcu pokazuje podsumowanie.
+Kreator zapyta tylko o profil **Base** lub **Dev** i krótko pokaże różnicę. Na początku aktualizuje system, a na końcu pokazuje podsumowanie.
 
 ## Co instaluje
 
@@ -24,4 +24,6 @@ Kreator zapyta o profil **Base** lub **Dev** oraz opcjonalnego Dockera. Na pocz�
 | Python, pip, venv, pipx, uv | — | ✓ |
 | GCC, G++, Make, CMake | — | ✓ |
 | Codex CLI, Claude Code CLI | — | ✓ |
-| Docker Engine i Compose | opcjonalnie | opcjonalnie |
+| Docker Engine i Compose | — | ✓ |
+
+W profilu Dev użytkownik `dev` jest dodawany do grupy `docker` (uprawnienia równoważne rootowi wewnątrz CT). Docker może wymagać włączenia `nesting` w ustawieniach kontenera Proxmox.
