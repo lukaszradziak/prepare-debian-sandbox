@@ -1,12 +1,16 @@
 # Debian 13 sandbox dla Proxmox CT
 
-Uruchom jako `root` w czystym kontenerze Debian 13:
+Uruchom jako `root` **wewnątrz czystego kontenera Debian 13**, nie na hoście Proxmox VE:
 
 ```bash
-apt-get update && apt-get install -y curl && \
-curl -fsSLo /tmp/setup.sh \
-  https://raw.githubusercontent.com/lukaszradziak/prepare-debian-sandbox/main/setup.sh && \
-bash /tmp/setup.sh
+if command -v pveversion >/dev/null 2>&1; then
+  echo 'To host Proxmox VE. Uruchom tę komendę wewnątrz Debian CT.'
+else
+  apt-get update && apt-get install -y curl && \
+  curl -fsSLo /tmp/setup.sh \
+    https://raw.githubusercontent.com/lukaszradziak/prepare-debian-sandbox/main/setup.sh && \
+  bash /tmp/setup.sh
+fi
 ```
 
 Kreator zapyta tylko o profil **Base** lub **Dev** i krótko pokaże różnicę. Na początku aktualizuje system, a na końcu pokazuje podsumowanie.

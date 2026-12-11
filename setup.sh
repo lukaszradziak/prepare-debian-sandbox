@@ -39,6 +39,10 @@ source /etc/os-release
 if [[ ${ID:-} != debian || ${VERSION_ID:-} != 13 || ${VERSION_CODENAME:-} != trixie ]]; then
   echo 'This script supports Debian 13 Trixie only.' >&2; exit 1
 fi
+if command -v pveversion >/dev/null 2>&1 || dpkg-query -W -f='${db:Status-Abbrev}' pve-manager 2>/dev/null | grep -q '^ii'; then
+  echo 'Proxmox VE host detected. Run this script inside a Debian 13 CT, not on the Proxmox host.' >&2
+  exit 1
+fi
 if [[ ! -r /dev/tty && $ASSUME_YES -eq 0 ]]; then
   echo 'Interactive mode needs a terminal. Use --yes with optional --profile.' >&2; exit 1
 fi
