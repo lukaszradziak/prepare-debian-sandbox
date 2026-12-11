@@ -161,7 +161,6 @@ PROFILE
         npm install -g --no-audit --no-fund "$@" "$package"
       fi
     }
-    install_global_npm pnpm
     install_global_npm @openai/codex
     install_global_npm @google/gemini-cli
     install_global_npm @opencode/cli
@@ -182,6 +181,19 @@ PROFILE
     curl -fsSL https://claude.ai/install.sh -o "$installer"
     chmod 644 "$installer"
     runuser -u "$DEV_USER" -- env HOME="$DEV_HOME" bash "$installer"
+    rm -f "$installer"
+    trap - EXIT
+  fi
+
+  step 'Install T3 Code for dev'
+  if [[ -x $DEV_HOME/.local/bin/t3 ]]; then
+    printf 'Already installed: T3 Code\n'
+  else
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL https://t3.codes/install.sh -o "$installer"
+    chmod 644 "$installer"
+    runuser -u "$DEV_USER" -- env HOME="$DEV_HOME" sh "$installer"
     rm -f "$installer"
     trap - EXIT
   fi
@@ -223,7 +235,7 @@ printf 'Profile: %s\nUser: %s\nDocker: %s\n' "$PROFILE_CHOICE" "$DEV_USER" "$DOC
 printf 'dev: SSH key copied from root, password locked, no sudo or docker group.\n'
 printf 'Base: Git/LFS, SSH, network and shell tools installed.\n'
 if [[ $PROFILE_CHOICE != base ]]; then
-  printf 'Dev: NVM/Node LTS, npm/npx/pnpm, Python/pip/venv/pipx/uv, build tools, Codex, Claude, Gemini, OpenCode and pi installed.\n'
+  printf 'Dev: NVM/Node LTS, npm/npx, Python/pip/venv/pipx/uv, build tools, Codex, Claude, Gemini, OpenCode, pi and T3 Code installed.\n'
   printf 'Open a new dev shell to load NVM and ~/.local/bin.\n'
 fi
 if [[ $PROFILE_CHOICE == dev+ ]]; then

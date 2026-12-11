@@ -59,11 +59,12 @@ Kreator zapyta o profil **Base**, **Dev** lub **Dev+** i krótko pokaże różni
 | htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ |
 | jq, ripgrep, `fdfind`, tree | ✓ | ✓ | ✓ |
 | Narzędzia sieciowe, użytkownik `dev` z kluczem SSH | ✓ | ✓ | ✓ |
-| NVM, Node.js LTS, npm, npx, pnpm | — | ✓ | ✓ |
+| NVM, Node.js LTS, npm, npx | — | ✓ | ✓ |
 | Python, pip, venv, pipx, uv | — | ✓ | ✓ |
 | GCC, G++, Make, CMake | — | ✓ | ✓ |
 | Codex CLI, Claude Code CLI | — | ✓ | ✓ |
 | Gemini CLI, OpenCode, pi | — | ✓ | ✓ |
+| T3 Code CLI (`t3`) | — | ✓ | ✓ |
 | Docker Engine i Compose | — | — | ✓ |
 
 Konto `dev` loguje się skopiowanym kluczem SSH; logowanie hasłem jest zablokowane. Nie należy do grup `sudo` ani `docker`. W profilu Dev+ Docker działa z konta `root` w CT i może wymagać włączenia `nesting` w ustawieniach Proxmox.
