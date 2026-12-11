@@ -1,5 +1,33 @@
 # Debian 13 sandbox dla Proxmox CT
 
+## Utworzenie CT
+
+Na **hoście Proxmox** utwórz kontener (dostosuj nazwę szablonu i magazynu, jeśli są inne):
+
+```bash
+pct create 9000 "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst" \
+  --hostname debian-base \
+  --ostype debian \
+  --unprivileged 1 \
+  --features nesting=1 \
+  --cores 2 \
+  --memory 1024 \
+  --swap 512 \
+  --rootfs local-lvm:8 \
+  --net0 name=eth0,bridge=vmbr0,ip=dhcp,firewall=1 \
+  --onboot 0 \
+  --tags 'template;base' \
+  --timezone Europe/Warsaw \
+  --cmode shell
+```
+
+Opcjonalnie dodaj `--ssh-public-keys /root/ct-key.pub` do komendy `pct create`. Plik musi być na **hoście Proxmox**. Aby wkleić klucz z własnego komputera, wyświetl go tam przez `cat ~/.ssh/id_ed25519.pub`, a na hoście wpisz `cat > /root/ct-key.pub`, wklej wynik i zakończ `Ctrl+D`. Ten klucz daje dostęp SSH do konta `root` w CT. [Opcja `--ssh-public-keys` w dokumentacji Proxmox](https://github.com/proxmox/pve-docs/blob/master/generated/pct.1-synopsis.adoc).
+
+Potem uruchom CT i wejdź do jego konsoli: `pct start 9000 && pct enter 9000`.
+Tag `template` jest tylko etykietą; po konfiguracji kontener można zamienić w szablon przez `pct shutdown 9000 && pct template 9000` na hoście.
+
+## Konfiguracja wewnątrz CT
+
 Uruchom jako `root` **wewnątrz czystego kontenera Debian 13**, nie na hoście Proxmox VE:
 
 ```bash
@@ -13,21 +41,21 @@ else
 fi
 ```
 
-Kreator zapyta tylko o profil **Base** lub **Dev** i krótko pokaże różnicę. Na początku aktualizuje system, a na końcu pokazuje podsumowanie.
+Kreator zapyta o profil **Base**, **Dev** lub **Dev+** i krótko pokaże różnice. Na początku aktualizuje system, a na końcu pokazuje podsumowanie.
 
 ## Co instaluje
 
-| Oprogramowanie | Base | Dev |
-| --- | :---: | :---: |
-| Debian 13: aktualizacja systemu | ✓ | ✓ |
-| Git, Git LFS, SSH, curl, wget | ✓ | ✓ |
-| htop, btop, tmux, nano, vim | ✓ | ✓ |
-| jq, ripgrep, `fdfind`, tree | ✓ | ✓ |
-| Narzędzia sieciowe, użytkownik `dev` | ✓ | ✓ |
-| NVM, Node.js LTS, npm, npx, pnpm | — | ✓ |
-| Python, pip, venv, pipx, uv | — | ✓ |
-| GCC, G++, Make, CMake | — | ✓ |
-| Codex CLI, Claude Code CLI | — | ✓ |
-| Docker Engine i Compose | — | ✓ |
+| Oprogramowanie | Base | Dev | Dev+ |
+| --- | :---: | :---: | :---: |
+| Debian 13: aktualizacja systemu | ✓ | ✓ | ✓ |
+| Git, Git LFS, SSH, curl, wget | ✓ | ✓ | ✓ |
+| htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ |
+| jq, ripgrep, `fdfind`, tree | ✓ | ✓ | ✓ |
+| Narzędzia sieciowe, użytkownik `dev` | ✓ | ✓ | ✓ |
+| NVM, Node.js LTS, npm, npx, pnpm | — | ✓ | ✓ |
+| Python, pip, venv, pipx, uv | — | ✓ | ✓ |
+| GCC, G++, Make, CMake | — | ✓ | ✓ |
+| Codex CLI, Claude Code CLI | — | ✓ | ✓ |
+| Docker Engine i Compose | — | — | ✓ |
 
-W profilu Dev użytkownik `dev` jest dodawany do grupy `docker` (uprawnienia równoważne rootowi wewnątrz CT). Docker może wymagać włączenia `nesting` w ustawieniach kontenera Proxmox.
+W profilu Dev+ użytkownik `dev` jest dodawany do grupy `docker` (uprawnienia równoważne rootowi wewnątrz CT). Docker może wymagać włączenia `nesting` w ustawieniach kontenera Proxmox.

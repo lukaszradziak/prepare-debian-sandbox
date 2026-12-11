@@ -7,12 +7,12 @@ DEV_HOME=/home/dev
 NVM_VERSION=v0.40.8
 PROFILE_CHOICE=
 ASSUME_YES=0
-DOCKER_STATUS=not-selected
+DOCKER_STATUS=not-installed
 CURRENT_STEP=start
 
 usage() {
   cat <<'HELP'
-Usage: bash setup.sh [--profile base|dev] [--yes]
+Usage: bash setup.sh [--profile base|dev|dev+] [--yes]
 
 Without options, the script asks which profile to install on /dev/tty.
 --yes selects the dev profile by default.
@@ -31,7 +31,7 @@ while (($#)); do
   esac
 done
 
-case "$PROFILE_CHOICE" in ''|base|dev) ;; *) echo 'Invalid --profile' >&2; exit 2 ;; esac
+case "$PROFILE_CHOICE" in ''|base|dev|dev+) ;; *) echo 'Invalid --profile' >&2; exit 2 ;; esac
 
 if [[ $EUID -ne 0 ]]; then echo 'Run as root inside the Debian CT.' >&2; exit 1; fi
 # shellcheck disable=SC1091
@@ -55,18 +55,19 @@ ask() {
   while true; do
     read -r -p "$1" answer </dev/tty
     case "${answer:-$2}" in
-      "$2"|"$3") REPLY="${answer:-$2}"; return ;;
-      *) printf 'Wybierz %s albo %s.\n' "$2" "$3" ;;
+      base|dev|dev+) REPLY="${answer:-$2}"; return ;;
+      *) printf 'Wybierz base, dev albo dev+.\n' ;;
     esac
   done
 }
 
 printf 'Debian 13 sandbox\n\n'
 printf 'Base: Git/LFS, SSH, narzędzia terminalowe i sieciowe, użytkownik dev.\n'
-printf 'Dev: wszystko z Base + Node LTS, Python, kompilatory, Codex, Claude i Docker.\n'
+printf 'Dev: wszystko z Base + Node LTS, Python, kompilatory, Codex i Claude.\n'
+printf 'Dev+: wszystko z Dev + Docker Engine i Compose.\n'
 if [[ -z $PROFILE_CHOICE ]]; then
   if ((ASSUME_YES)); then PROFILE_CHOICE=dev
-  else ask 'Który profil? [base/dev] (dev): ' dev base; PROFILE_CHOICE=$REPLY; fi
+  else ask 'Który profil? [base/dev/dev+] (dev): ' dev; PROFILE_CHOICE=$REPLY; fi
 fi
 
 printf '\nWybrany profil: %s\n' "$PROFILE_CHOICE"
@@ -102,7 +103,7 @@ if command -v systemctl >/dev/null 2>&1; then
   systemctl enable --now ssh
 fi
 
-if [[ $PROFILE_CHOICE == dev ]]; then
+if [[ $PROFILE_CHOICE != base ]]; then
   step 'Install development packages'
   apt-get install -y --no-install-recommends python3 python3-pip python3-venv pipx \
     build-essential cmake pkg-config
@@ -142,11 +143,11 @@ PROFILE
   trap - EXIT
 fi
 
-if [[ $PROFILE_CHOICE == dev ]]; then
+if [[ $PROFILE_CHOICE == dev+ ]]; then
   step 'Install Docker from the official apt repository'
   for pkg in docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc; do
     if dpkg-query -W -f='${db:Status-Abbrev}' "$pkg" 2>/dev/null | grep -q '^ii'; then
-      echo "Conflicting package installed: $pkg. Remove it manually and rerun the dev profile." >&2
+      echo "Conflicting package installed: $pkg. Remove it manually and rerun the dev+ profile." >&2
       exit 1
     fi
   done
@@ -177,9 +178,11 @@ fi
 step 'Summary'
 printf 'Profile: %s\nUser: %s\nDocker: %s\n' "$PROFILE_CHOICE" "$DEV_USER" "$DOCKER_STATUS"
 printf 'Base: Git/LFS, SSH, network and shell tools installed.\n'
-if [[ $PROFILE_CHOICE == dev ]]; then
+if [[ $PROFILE_CHOICE != base ]]; then
   printf 'Dev: NVM/Node LTS, npm/npx/pnpm, Python/pip/venv/pipx/uv, build tools, Codex and Claude installed.\n'
   printf 'Open a new dev shell to load NVM and ~/.local/bin.\n'
+fi
+if [[ $PROFILE_CHOICE == dev+ ]]; then
   printf 'Open a new dev session to use Docker without sudo.\n'
 fi
 printf 'Debian fd command is fdfind.\n'
