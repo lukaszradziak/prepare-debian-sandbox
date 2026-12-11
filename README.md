@@ -28,7 +28,7 @@ pct create 9000 "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst" \
   --cmode shell
 ```
 
-Klucz trafi do konta `root` w CT. Nie trzeba tworzyć pliku z kluczem na hoście Proxmox. [Opcja `--ssh-public-keys` w dokumentacji Proxmox](https://github.com/proxmox/pve-docs/blob/master/generated/pct.1-synopsis.adoc).
+Klucz trafi do konta `root` w CT, a instalator skopiuje go potem do konta `dev`. Nie trzeba tworzyć pliku z kluczem na hoście Proxmox. [Opcja `--ssh-public-keys` w dokumentacji Proxmox](https://github.com/proxmox/pve-docs/blob/master/generated/pct.1-synopsis.adoc).
 
 Potem uruchom CT i wejdź do jego konsoli: `pct start 9000 && pct enter 9000`.
 Tag `template` jest tylko etykietą; po konfiguracji kontener można zamienić w szablon przez `pct shutdown 9000 && pct template 9000` na hoście.
@@ -58,11 +58,14 @@ Kreator zapyta o profil **Base**, **Dev** lub **Dev+** i krótko pokaże różni
 | Git, Git LFS, SSH, curl, wget | ✓ | ✓ | ✓ |
 | htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ |
 | jq, ripgrep, `fdfind`, tree | ✓ | ✓ | ✓ |
-| Narzędzia sieciowe, użytkownik `dev` | ✓ | ✓ | ✓ |
+| Narzędzia sieciowe, użytkownik `dev` z kluczem SSH | ✓ | ✓ | ✓ |
 | NVM, Node.js LTS, npm, npx, pnpm | — | ✓ | ✓ |
 | Python, pip, venv, pipx, uv | — | ✓ | ✓ |
 | GCC, G++, Make, CMake | — | ✓ | ✓ |
 | Codex CLI, Claude Code CLI | — | ✓ | ✓ |
+| Gemini CLI, OpenCode, pi | — | ✓ | ✓ |
 | Docker Engine i Compose | — | — | ✓ |
 
-W profilu Dev+ użytkownik `dev` jest dodawany do grupy `docker` (uprawnienia równoważne rootowi wewnątrz CT). Docker może wymagać włączenia `nesting` w ustawieniach kontenera Proxmox.
+Konto `dev` loguje się skopiowanym kluczem SSH; logowanie hasłem jest zablokowane. Nie należy do grup `sudo` ani `docker`. W profilu Dev+ Docker działa z konta `root` w CT i może wymagać włączenia `nesting` w ustawieniach Proxmox.
+
+Dla Dev i Dev+ ustaw co najmniej `--memory 4096` zamiast przykładowego 1024 MB: [Gemini CLI zaleca 4 GB RAM](https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/installation.mdx).

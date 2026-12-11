@@ -43,6 +43,10 @@ if command -v pveversion >/dev/null 2>&1 || dpkg-query -W -f='${db:Status-Abbrev
   echo 'Proxmox VE host detected. Run this script inside a Debian 13 CT, not on the Proxmox host.' >&2
   exit 1
 fi
+if [[ ! -s /root/.ssh/authorized_keys ]]; then
+  echo 'Missing /root/.ssh/authorized_keys. Add a root SSH public key when creating the CT, then rerun.' >&2
+  exit 1
+fi
 if [[ ! -r /dev/tty && $ASSUME_YES -eq 0 ]]; then
   echo 'Interactive mode needs a terminal. Use --yes with optional --profile.' >&2; exit 1
 fi
@@ -63,7 +67,7 @@ ask() {
 
 printf 'Debian 13 sandbox\n\n'
 printf 'Base: Git/LFS, SSH, narzędzia terminalowe i sieciowe, użytkownik dev.\n'
-printf 'Dev: wszystko z Base + Node LTS, Python, kompilatory, Codex i Claude.\n'
+printf 'Dev: wszystko z Base + Node LTS, Python, kompilatory i agenci CLI.\n'
 printf 'Dev+: wszystko z Dev + Docker Engine i Compose.\n'
 if [[ -z $PROFILE_CHOICE ]]; then
   if ((ASSUME_YES)); then PROFILE_CHOICE=dev
@@ -82,22 +86,40 @@ apt-get install -y --no-install-recommends \
   ca-certificates curl wget git git-lfs openssh-client openssh-server \
   htop btop tmux nano vim jq ripgrep fd-find tree \
   iproute2 iputils-ping dnsutils netcat-openbsd traceroute \
-  sudo less unzip xz-utils
+  less unzip xz-utils
 
 step 'Prepare dev user'
 if ! id "$DEV_USER" >/dev/null 2>&1; then
   useradd -m -s /bin/bash "$DEV_USER"
-  if [[ -r /dev/tty && $ASSUME_YES -eq 0 ]]; then
-    printf 'Set a password for dev (needed for password login or sudo):\n'
-    passwd "$DEV_USER" </dev/tty
-  else
-    printf 'dev account stays locked until a password or SSH key is configured.\n'
-  fi
 else
   [[ $(getent passwd "$DEV_USER" | cut -d: -f6) == "$DEV_HOME" ]] || { echo 'Existing dev user has a different home directory.' >&2; exit 1; }
   usermod -s /bin/bash "$DEV_USER"
 fi
-usermod -aG sudo "$DEV_USER"
+DEV_GROUP=$(id -gn "$DEV_USER")
+shadow_password=$(getent shadow "$DEV_USER" | cut -d: -f2)
+case "$shadow_password" in
+  '!'*|'*'*) ;;
+  *) passwd -l "$DEV_USER" >/dev/null ;;
+esac
+for privileged_group in sudo docker; do
+  if id -nG "$DEV_USER" | tr ' ' '\n' | grep -Fxq "$privileged_group"; then
+    gpasswd -d "$DEV_USER" "$privileged_group"
+  fi
+done
+install -d -m 0700 -o "$DEV_USER" -g "$DEV_GROUP" "$DEV_HOME/.ssh"
+if [[ -L $DEV_HOME/.ssh/authorized_keys ]]; then
+  echo 'Refusing to modify a symlinked dev authorized_keys file.' >&2
+  exit 1
+fi
+touch "$DEV_HOME/.ssh/authorized_keys"
+chown "$DEV_USER:$DEV_GROUP" "$DEV_HOME/.ssh/authorized_keys"
+chmod 0600 "$DEV_HOME/.ssh/authorized_keys"
+while IFS= read -r ssh_key || [[ -n $ssh_key ]]; do
+  [[ -n $ssh_key ]] || continue
+  if ! grep -Fxq -- "$ssh_key" "$DEV_HOME/.ssh/authorized_keys"; then
+    printf '%s\n' "$ssh_key" >> "$DEV_HOME/.ssh/authorized_keys"
+  fi
+done < /root/.ssh/authorized_keys
 git lfs install --system
 if command -v systemctl >/dev/null 2>&1; then
   systemctl enable --now ssh
@@ -129,7 +151,8 @@ PROFILE
     . "$NVM_DIR/nvm.sh"
     nvm install --lts
     nvm alias default "lts/*"
-    npm install -g pnpm @openai/codex
+    npm install -g pnpm @openai/codex @google/gemini-cli @opencode/cli
+    npm install -g --ignore-scripts @earendil-works/pi-coding-agent
   '
 
   step 'Install uv and Claude Code for dev'
@@ -164,7 +187,6 @@ Signed-By: /etc/apt/keyrings/docker.asc
 SOURCES
   apt-get update
   apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  usermod -aG docker "$DEV_USER"
   DOCKER_STATUS=installed
   if command -v systemctl >/dev/null 2>&1; then
     if systemctl enable --now docker && systemctl is-active --quiet docker; then
@@ -177,12 +199,13 @@ fi
 
 step 'Summary'
 printf 'Profile: %s\nUser: %s\nDocker: %s\n' "$PROFILE_CHOICE" "$DEV_USER" "$DOCKER_STATUS"
+printf 'dev: SSH key copied from root, password locked, no sudo or docker group.\n'
 printf 'Base: Git/LFS, SSH, network and shell tools installed.\n'
 if [[ $PROFILE_CHOICE != base ]]; then
-  printf 'Dev: NVM/Node LTS, npm/npx/pnpm, Python/pip/venv/pipx/uv, build tools, Codex and Claude installed.\n'
+  printf 'Dev: NVM/Node LTS, npm/npx/pnpm, Python/pip/venv/pipx/uv, build tools, Codex, Claude, Gemini, OpenCode and pi installed.\n'
   printf 'Open a new dev shell to load NVM and ~/.local/bin.\n'
 fi
 if [[ $PROFILE_CHOICE == dev+ ]]; then
-  printf 'Open a new dev session to use Docker without sudo.\n'
+  printf 'Use Docker as root inside the CT.\n'
 fi
 printf 'Debian fd command is fdfind.\n'
