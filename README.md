@@ -2,7 +2,13 @@
 
 ## Utworzenie CT
 
-Na **hoście Proxmox** utwórz kontener (dostosuj nazwę szablonu i magazynu, jeśli są inne):
+Na swoim komputerze wyświetl klucz przez `cat ~/.ssh/id_ed25519.pub`. Na **hoście Proxmox** uruchom poniższe polecenie, wklej całą linię klucza i naciśnij Enter:
+
+```bash
+read -r -p 'Wklej klucz publiczny SSH: ' CT_SSH_PUBKEY
+```
+
+Następnie, w tej samej sesji Bash, utwórz kontener (dostosuj nazwę szablonu i magazynu, jeśli są inne):
 
 ```bash
 pct create 9000 "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst" \
@@ -18,10 +24,11 @@ pct create 9000 "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst" \
   --onboot 0 \
   --tags 'template;base' \
   --timezone Europe/Warsaw \
+  --ssh-public-keys <(printf '%s\n' "$CT_SSH_PUBKEY") \
   --cmode shell
 ```
 
-Opcjonalnie dodaj `--ssh-public-keys /root/ct-key.pub` do komendy `pct create`. Plik musi być na **hoście Proxmox**. Aby wkleić klucz z własnego komputera, wyświetl go tam przez `cat ~/.ssh/id_ed25519.pub`, a na hoście wpisz `cat > /root/ct-key.pub`, wklej wynik i zakończ `Ctrl+D`. Ten klucz daje dostęp SSH do konta `root` w CT. [Opcja `--ssh-public-keys` w dokumentacji Proxmox](https://github.com/proxmox/pve-docs/blob/master/generated/pct.1-synopsis.adoc).
+Klucz trafi do konta `root` w CT. Nie trzeba tworzyć pliku z kluczem na hoście Proxmox. [Opcja `--ssh-public-keys` w dokumentacji Proxmox](https://github.com/proxmox/pve-docs/blob/master/generated/pct.1-synopsis.adoc).
 
 Potem uruchom CT i wejdź do jego konsoli: `pct start 9000 && pct enter 9000`.
 Tag `template` jest tylko etykietą; po konfiguracji kontener można zamienić w szablon przez `pct shutdown 9000 && pct template 9000` na hoście.
