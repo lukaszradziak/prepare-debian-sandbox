@@ -151,19 +151,40 @@ PROFILE
     . "$NVM_DIR/nvm.sh"
     nvm install --lts
     nvm alias default "lts/*"
-    npm install -g pnpm @openai/codex @google/gemini-cli @opencode/cli
-    npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+    install_global_npm() {
+      local package=$1
+      shift
+      if npm list -g --depth=0 "$package" >/dev/null 2>&1; then
+        printf "Already installed: %s\n" "$package"
+      else
+        printf "Installing: %s\n" "$package"
+        npm install -g --no-audit --no-fund "$@" "$package"
+      fi
+    }
+    install_global_npm pnpm
+    install_global_npm @openai/codex
+    install_global_npm @google/gemini-cli
+    install_global_npm @opencode/cli
+    install_global_npm @earendil-works/pi-coding-agent --ignore-scripts
   '
 
   step 'Install uv and Claude Code for dev'
-  runuser -u "$DEV_USER" -- env HOME="$DEV_HOME" pipx install uv --force
-  installer=$(mktemp)
-  trap 'rm -f "$installer"' EXIT
-  curl -fsSL https://claude.ai/install.sh -o "$installer"
-  chmod 644 "$installer"
-  runuser -u "$DEV_USER" -- env HOME="$DEV_HOME" bash "$installer"
-  rm -f "$installer"
-  trap - EXIT
+  if [[ -x $DEV_HOME/.local/bin/uv ]]; then
+    printf 'Already installed: uv\n'
+  else
+    runuser -u "$DEV_USER" -- env HOME="$DEV_HOME" pipx install uv
+  fi
+  if [[ -x $DEV_HOME/.local/bin/claude ]]; then
+    printf 'Already installed: Claude Code\n'
+  else
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL https://claude.ai/install.sh -o "$installer"
+    chmod 644 "$installer"
+    runuser -u "$DEV_USER" -- env HOME="$DEV_HOME" bash "$installer"
+    rm -f "$installer"
+    trap - EXIT
+  fi
 fi
 
 if [[ $PROFILE_CHOICE == dev+ ]]; then

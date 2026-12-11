@@ -16,10 +16,10 @@ pct create 9000 "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst" \
   --ostype debian \
   --unprivileged 1 \
   --features nesting=1 \
-  --cores 2 \
-  --memory 1024 \
-  --swap 512 \
-  --rootfs local-lvm:8 \
+  --cores 4 \
+  --memory 4096 \
+  --swap 2048 \
+  --rootfs local-lvm:64 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp,firewall=1 \
   --onboot 0 \
   --tags 'template;base' \
@@ -68,4 +68,4 @@ Kreator zapyta o profil **Base**, **Dev** lub **Dev+** i krótko pokaże różni
 
 Konto `dev` loguje się skopiowanym kluczem SSH; logowanie hasłem jest zablokowane. Nie należy do grup `sudo` ani `docker`. W profilu Dev+ Docker działa z konta `root` w CT i może wymagać włączenia `nesting` w ustawieniach Proxmox.
 
-Dla Dev i Dev+ ustaw co najmniej `--memory 4096` zamiast przykładowego 1024 MB: [Gemini CLI zaleca 4 GB RAM](https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/installation.mdx).
+Przykład tworzenia CT przydziela 4 GB RAM, zgodnie z [zaleceniem Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/installation.mdx).
