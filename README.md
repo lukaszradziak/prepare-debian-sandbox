@@ -59,6 +59,7 @@ Kreator zapyta o profil **Base**, **Dev** lub **Dev+** i krótko pokaże różni
 | htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ |
 | jq, ripgrep, `fdfind`, tree | ✓ | ✓ | ✓ |
 | Narzędzia sieciowe, użytkownik `dev` z kluczem SSH | ✓ | ✓ | ✓ |
+| Ping bez uprawnień root (`ping_group_range`) | ✓ | ✓ | ✓ |
 | NVM, Node.js LTS, npm, npx | — | ✓ | ✓ |
 | Python, pip, venv, pipx, uv | — | ✓ | ✓ |
 | GCC, G++, Make, CMake | — | ✓ | ✓ |

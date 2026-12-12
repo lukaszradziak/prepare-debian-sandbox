@@ -8,6 +8,7 @@ NVM_VERSION=v0.40.8
 PROFILE_CHOICE=
 ASSUME_YES=0
 DOCKER_STATUS=not-installed
+PING_STATUS=not-configured
 CURRENT_STEP=start
 
 usage() {
@@ -87,6 +88,19 @@ apt-get install -y --no-install-recommends \
   htop btop tmux nano vim jq ripgrep fd-find tree \
   iproute2 iputils-ping dnsutils netcat-openbsd traceroute \
   less unzip xz-utils
+
+step 'Allow unprivileged ping'
+install -d /etc/sysctl.d
+printf 'net.ipv4.ping_group_range = 0 65535\n' > /etc/sysctl.d/99-ping.conf
+if read -r ping_min ping_max < /proc/sys/net/ipv4/ping_group_range &&
+   [[ $ping_min == 0 && $ping_max == 65535 ]]; then
+  PING_STATUS=active
+elif printf '0 65535\n' > /proc/sys/net/ipv4/ping_group_range; then
+  PING_STATUS=active
+else
+  PING_STATUS='saved in /etc/sysctl.d; runtime change blocked by CT'
+  printf 'Could not apply ping_group_range now; check CT permissions.\n' >&2
+fi
 
 step 'Prepare dev user'
 if ! id "$DEV_USER" >/dev/null 2>&1; then
@@ -232,6 +246,7 @@ fi
 
 step 'Summary'
 printf 'Profile: %s\nUser: %s\nDocker: %s\n' "$PROFILE_CHOICE" "$DEV_USER" "$DOCKER_STATUS"
+printf 'Unprivileged ping: %s\n' "$PING_STATUS"
 printf 'dev: SSH key copied from root, password locked, no sudo or docker group.\n'
 printf 'Base: Git/LFS, SSH, network and shell tools installed.\n'
 if [[ $PROFILE_CHOICE != base ]]; then
