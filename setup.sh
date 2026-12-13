@@ -13,7 +13,7 @@ CURRENT_STEP=start
 
 usage() {
   cat <<'HELP'
-Usage: bash setup.sh [--profile base|dev|dev+] [--yes]
+Usage: bash setup.sh [--profile base|base+|dev|dev+] [--yes]
 
 Without options, the script asks which profile to install on /dev/tty.
 --yes selects the dev profile by default.
@@ -32,7 +32,7 @@ while (($#)); do
   esac
 done
 
-case "$PROFILE_CHOICE" in ''|base|dev|dev+) ;; *) echo 'Invalid --profile' >&2; exit 2 ;; esac
+case "$PROFILE_CHOICE" in ''|base|base+|dev|dev+) ;; *) echo 'Invalid --profile' >&2; exit 2 ;; esac
 
 if [[ $EUID -ne 0 ]]; then echo 'Run as root inside the Debian CT.' >&2; exit 1; fi
 # shellcheck disable=SC1091
@@ -60,19 +60,20 @@ ask() {
   while true; do
     read -r -p "$1" answer </dev/tty
     case "${answer:-$2}" in
-      base|dev|dev+) REPLY="${answer:-$2}"; return ;;
-      *) printf 'Wybierz base, dev albo dev+.\n' ;;
+      base|base+|dev|dev+) REPLY="${answer:-$2}"; return ;;
+      *) printf 'Wybierz base, base+, dev albo dev+.\n' ;;
     esac
   done
 }
 
 printf 'Debian 13 sandbox\n\n'
 printf 'Base: Git/LFS, SSH, narzędzia terminalowe i sieciowe, użytkownik dev.\n'
+printf 'Base+: wszystko z Base + Docker Engine i Compose.\n'
 printf 'Dev: wszystko z Base + Node LTS, Python, kompilatory i agenci CLI.\n'
 printf 'Dev+: wszystko z Dev + Docker Engine i Compose.\n'
 if [[ -z $PROFILE_CHOICE ]]; then
   if ((ASSUME_YES)); then PROFILE_CHOICE=dev
-  else ask 'Który profil? [base/dev/dev+] (dev): ' dev; PROFILE_CHOICE=$REPLY; fi
+  else ask 'Który profil? [base/base+/dev/dev+] (dev): ' dev; PROFILE_CHOICE=$REPLY; fi
 fi
 
 printf '\nWybrany profil: %s\n' "$PROFILE_CHOICE"
@@ -84,7 +85,7 @@ apt-get -y upgrade
 
 step 'Install base packages'
 apt-get install -y --no-install-recommends \
-  ca-certificates curl wget git git-lfs openssh-client openssh-server \
+  ca-certificates curl wget git git-lfs openssh-client openssh-server sudo \
   htop btop tmux nano vim jq ripgrep fd-find tree \
   iproute2 iputils-ping dnsutils netcat-openbsd traceroute \
   less unzip xz-utils
@@ -140,8 +141,13 @@ git lfs install --system
 if command -v systemctl >/dev/null 2>&1; then
   systemctl enable --now ssh
 fi
+LINGER_STATUS='not enabled (loginctl unavailable)'
+if command -v loginctl >/dev/null 2>&1; then
+  if loginctl enable-linger "$DEV_USER"; then LINGER_STATUS=enabled
+  else LINGER_STATUS='failed'; echo "Warning: loginctl enable-linger $DEV_USER failed." >&2; fi
+fi
 
-if [[ $PROFILE_CHOICE != base ]]; then
+if [[ $PROFILE_CHOICE == dev || $PROFILE_CHOICE == dev+ ]]; then
   step 'Install development packages'
   apt-get install -y --no-install-recommends python3 python3-pip python3-venv pipx \
     build-essential cmake pkg-config
@@ -215,11 +221,11 @@ PROFILE
   fi
 fi
 
-if [[ $PROFILE_CHOICE == dev+ ]]; then
+if [[ $PROFILE_CHOICE == base+ || $PROFILE_CHOICE == dev+ ]]; then
   step 'Install Docker from the official apt repository'
   for pkg in docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc; do
     if dpkg-query -W -f='${db:Status-Abbrev}' "$pkg" 2>/dev/null | grep -q '^ii'; then
-      echo "Conflicting package installed: $pkg. Remove it manually and rerun the dev+ profile." >&2
+      echo "Conflicting package installed: $pkg. Remove it manually and rerun the $PROFILE_CHOICE profile." >&2
       exit 1
     fi
   done
@@ -249,13 +255,14 @@ fi
 step 'Summary'
 printf 'Profile: %s\nUser: %s\nDocker: %s\n' "$PROFILE_CHOICE" "$DEV_USER" "$DOCKER_STATUS"
 printf 'Unprivileged ping: %s\n' "$PING_STATUS"
+printf 'Linger for %s: %s\n' "$DEV_USER" "$LINGER_STATUS"
 printf 'dev: SSH key copied from root, password locked, no sudo or docker group.\n'
 printf 'Base: Git/LFS, SSH, network and shell tools installed.\n'
-if [[ $PROFILE_CHOICE != base ]]; then
+if [[ $PROFILE_CHOICE == dev || $PROFILE_CHOICE == dev+ ]]; then
   printf 'Dev: NVM/Node LTS, npm/npx, Python/pip/venv/pipx/uv, build tools, Codex, Claude, Gemini, OpenCode, pi and T3 Code installed.\n'
   printf 'Open a new dev shell to load NVM and ~/.local/bin.\n'
 fi
-if [[ $PROFILE_CHOICE == dev+ ]]; then
+if [[ $PROFILE_CHOICE == base+ || $PROFILE_CHOICE == dev+ ]]; then
   printf 'Use Docker as root inside the CT.\n'
 fi
 printf 'Debian fd command is fdfind.\n'

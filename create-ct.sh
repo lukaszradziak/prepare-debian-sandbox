@@ -13,7 +13,7 @@ CURRENT_STEP=start
 
 usage() {
   cat <<'HELP'
-Użycie: bash create-ct.sh [base|dev|dev+] [ID] [nazwa]
+Użycie: bash create-ct.sh [base|base+|dev|dev+] [ID] [nazwa]
 Bez argumentów skrypt pyta o profil, ID i nazwę. Nazwa ma domyślną wartość
 zależną od profilu. Klucz publiczny SSH należy wkleić po wyświetleniu pytania.
 HELP
@@ -36,12 +36,14 @@ on_error() { printf '\nBłąd podczas: %s (linia %s). CT nie został automatyczn
 trap 'on_error "$LINENO"' ERR
 
 printf 'Debian 13 sandbox na Proxmox VE\n'
-printf 'base: narzędzia podstawowe | dev: + środowisko programistyczne | dev+: + Docker\n\n'
-if [[ -z $PROFILE ]]; then read -r -p 'Profil [base/dev/dev+] (dev): ' PROFILE </dev/tty; fi
+printf 'base: narzędzia podstawowe | base+: base + Docker\n'
+printf 'dev: base + środowisko programistyczne | dev+: dev + Docker\n\n'
+if [[ -z $PROFILE ]]; then read -r -p 'Profil [base/base+/dev/dev+] (dev): ' PROFILE </dev/tty; fi
 PROFILE=${PROFILE:-dev}
-case "$PROFILE" in base|dev|dev+) ;; *) echo 'Nieprawidłowy profil.' >&2; exit 2 ;; esac
+case "$PROFILE" in base|base+|dev|dev+) ;; *) echo 'Nieprawidłowy profil.' >&2; exit 2 ;; esac
 case "$PROFILE" in
   base) DEFAULT_ID=9000 ;;
+  base+) DEFAULT_ID=9003 ;;
   dev) DEFAULT_ID=9001 ;;
   dev+) DEFAULT_ID=9002 ;;
 esac
@@ -91,7 +93,7 @@ printf 'Szablon: %s\n' "$TEMPLATE"
 step "Tworzenie CT $CT_ID ($CT_NAME, $PROFILE)"
 PROFILE_TAG=${PROFILE/+/-plus}
 CT_FEATURES=nesting=1
-if [[ $PROFILE == dev+ ]]; then CT_FEATURES=nesting=1,keyctl=1; fi
+if [[ $PROFILE == base+ || $PROFILE == dev+ ]]; then CT_FEATURES=nesting=1,keyctl=1; fi
 pct create "$CT_ID" "$TEMPLATE" \
   --hostname "$CT_NAME" \
   --ostype debian \

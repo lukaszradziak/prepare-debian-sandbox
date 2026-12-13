@@ -8,7 +8,7 @@ curl -fsSLo /tmp/create-ct.sh \
 bash /tmp/create-ct.sh
 ```
 
-Skrypt zapyta o profil (`base`, `dev`, `dev+`), ID kontenera (domyślnie `9000`, `9001` lub `9002`) i nazwę (domyślnie `debian-base`, `debian-dev` lub `debian-dev-plus`). Na końcu wklej **klucz publiczny SSH** z własnego komputera, np. wynik `cat ~/.ssh/id_ed25519.pub`. Klucz trafi do kont `root` i `dev` w CT; konto `dev` nie ma hasła ani uprawnień `sudo`.
+Skrypt zapyta o profil (`base`, `base+`, `dev`, `dev+`), ID kontenera (domyślnie odpowiednio `9000`, `9003`, `9001`, `9002`) i nazwę (`debian-base`, `debian-base-plus`, `debian-dev`, `debian-dev-plus`). Na końcu wklej **klucz publiczny SSH** z własnego komputera, np. wynik `cat ~/.ssh/id_ed25519.pub`. Klucz trafi do kont `root` i `dev` w CT; konto `dev` nie ma hasła ani uprawnień `sudo`.
 
 Możesz podać trzy pierwsze wartości od razu, np. `bash /tmp/create-ct.sh dev+ 9002 debian-docker`. Klucz nadal wklejasz po wyświetleniu pytania.
 
@@ -16,21 +16,21 @@ Skrypt używa magazynów `local` (szablon) i `local-lvm` (dysk) oraz mostu `vmbr
 
 ## Co tworzy
 
-CT z Debianem 13, 4 CPU, 4 GB RAM, 2 GB swap, dyskiem 64 GB, DHCP, firewallem Proxmox i `nesting=1`. Dev+ włącza dodatkowo `keyctl=1` dla Dockera. Jeśli szablonu Debiana 13 nie ma na hoście, skrypt pobiera go przez `pveam`. Potem uruchamia CT i instaluje wybrany profil. Po zakończeniu wejdź do niego przez `pct enter ID` lub zaloguj się kluczem SSH jako `dev`.
+CT z Debianem 13, 4 CPU, 4 GB RAM, 2 GB swap, dyskiem 64 GB, DHCP, firewallem Proxmox i `nesting=1`. Base+ i Dev+ włączają dodatkowo `keyctl=1` dla Dockera. Jeśli szablonu Debiana 13 nie ma na hoście, skrypt pobiera go przez `pveam`. Potem uruchamia CT i instaluje wybrany profil. Po zakończeniu wejdź do niego przez `pct enter ID` lub zaloguj się kluczem SSH jako `dev`.
 
-| Oprogramowanie | Base | Dev | Dev+ |
-| --- | :---: | :---: | :---: |
-| Aktualizacja Debiana 13, Git, Git LFS, SSH, curl, wget | ✓ | ✓ | ✓ |
-| htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ |
-| jq, ripgrep, `fdfind`, tree, narzędzia sieciowe | ✓ | ✓ | ✓ |
-| Użytkownik `dev` z kluczem SSH, ping bez root | ✓ | ✓ | ✓ |
-| NVM, Node.js LTS, npm, npx | — | ✓ | ✓ |
-| Python, pip, venv, pipx, uv | — | ✓ | ✓ |
-| GCC, G++, Make, CMake | — | ✓ | ✓ |
-| Codex, Claude Code, Gemini CLI, OpenCode, pi, T3 Code | — | ✓ | ✓ |
-| Docker Engine i Compose | — | — | ✓ |
+| Oprogramowanie | Base | Base+ | Dev | Dev+ |
+| --- | :---: | :---: | :---: | :---: |
+| Aktualizacja Debiana 13, Git, Git LFS, SSH, curl, wget, `sudo` | ✓ | ✓ | ✓ | ✓ |
+| htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ | ✓ |
+| jq, ripgrep, `fdfind`, tree, narzędzia sieciowe | ✓ | ✓ | ✓ | ✓ |
+| Użytkownik `dev` z kluczem SSH i lingerem systemd, ping bez root | ✓ | ✓ | ✓ | ✓ |
+| NVM, Node.js LTS, npm, npx | — | — | ✓ | ✓ |
+| Python, pip, venv, pipx, uv | — | — | ✓ | ✓ |
+| GCC, G++, Make, CMake | — | — | ✓ | ✓ |
+| Codex, Claude Code, Gemini CLI, OpenCode, pi, T3 Code | — | — | ✓ | ✓ |
+| Docker Engine i Compose | — | ✓ | — | ✓ |
 
-W Dev+ Docker działa z konta `root` w CT; `dev` nie należy do grupy `docker`.
+W Base+ i Dev+ Docker działa z konta `root` w CT; `dev` nie należy do grupy `docker`.
 
 ## Alternatywnie: istniejący CT
 
