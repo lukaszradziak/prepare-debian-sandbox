@@ -91,7 +91,9 @@ apt-get install -y --no-install-recommends \
 
 step 'Allow unprivileged ping'
 install -d /etc/sysctl.d
-printf 'net.ipv4.ping_group_range = 0 65535\n' > /etc/sysctl.d/99-ping.conf
+# Allow unprivileged users to use ICMP echo sockets
+echo 'net.ipv4.ping_group_range = 0 65535' \
+  > /etc/sysctl.d/99-ping.conf
 if read -r ping_min ping_max < /proc/sys/net/ipv4/ping_group_range &&
    [[ $ping_min == 0 && $ping_max == 65535 ]]; then
   PING_STATUS=active
