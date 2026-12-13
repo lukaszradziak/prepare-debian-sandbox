@@ -1,73 +1,46 @@
 # Debian 13 sandbox dla Proxmox CT
 
-## Utworzenie CT
-
-Na swoim komputerze wyświetl klucz przez `cat ~/.ssh/id_ed25519.pub`. Na **hoście Proxmox** uruchom poniższe polecenie, wklej całą linię klucza i naciśnij Enter:
+Na **hoście Proxmox VE**, jako `root`, skopiuj i uruchom:
 
 ```bash
-read -r -p 'Wklej klucz publiczny SSH: ' CT_SSH_PUBKEY
+curl -fsSLo /tmp/create-ct.sh \
+  https://raw.githubusercontent.com/lukaszradziak/prepare-debian-sandbox/main/create-ct.sh && \
+bash /tmp/create-ct.sh
 ```
 
-Następnie, w tej samej sesji Bash, utwórz kontener (dostosuj nazwę szablonu i magazynu, jeśli są inne):
+Skrypt zapyta o profil (`base`, `dev`, `dev+`), ID kontenera (domyślnie `9000`, `9001` lub `9002`) i nazwę (domyślnie `debian-base`, `debian-dev` lub `debian-dev-plus`). Na końcu wklej **klucz publiczny SSH** z własnego komputera, np. wynik `cat ~/.ssh/id_ed25519.pub`. Klucz trafi do kont `root` i `dev` w CT; konto `dev` nie ma hasła ani uprawnień `sudo`.
 
-```bash
-pct create 9000 "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst" \
-  --hostname debian-base \
-  --ostype debian \
-  --unprivileged 1 \
-  --features nesting=1 \
-  --cores 4 \
-  --memory 4096 \
-  --swap 2048 \
-  --rootfs local-lvm:64 \
-  --net0 name=eth0,bridge=vmbr0,ip=dhcp,firewall=1 \
-  --onboot 0 \
-  --tags 'template;base' \
-  --timezone Europe/Warsaw \
-  --ssh-public-keys <(printf '%s\n' "$CT_SSH_PUBKEY") \
-  --cmode shell
-```
+Możesz podać trzy pierwsze wartości od razu, np. `bash /tmp/create-ct.sh dev+ 9002 debian-docker`. Klucz nadal wklejasz po wyświetleniu pytania.
 
-Klucz trafi do konta `root` w CT, a instalator skopiuje go potem do konta `dev`. Nie trzeba tworzyć pliku z kluczem na hoście Proxmox. [Opcja `--ssh-public-keys` w dokumentacji Proxmox](https://github.com/proxmox/pve-docs/blob/master/generated/pct.1-synopsis.adoc).
+Skrypt używa magazynów `local` (szablon) i `local-lvm` (dysk) oraz mostu `vmbr0`. W razie innych nazw można ustawić zmienne `SANDBOX_TEMPLATE_STORAGE`, `SANDBOX_ROOT_STORAGE` i `SANDBOX_BRIDGE` przed uruchomieniem.
 
-Potem uruchom CT i wejdź do jego konsoli: `pct start 9000 && pct enter 9000`.
-Tag `template` jest tylko etykietą; po konfiguracji kontener można zamienić w szablon przez `pct shutdown 9000 && pct template 9000` na hoście.
+## Co tworzy
 
-## Konfiguracja wewnątrz CT
-
-Uruchom jako `root` **wewnątrz czystego kontenera Debian 13**, nie na hoście Proxmox VE:
-
-```bash
-if command -v pveversion >/dev/null 2>&1; then
-  echo 'To host Proxmox VE. Uruchom tę komendę wewnątrz Debian CT.'
-else
-  apt-get update && apt-get install -y curl && \
-  curl -fsSLo /tmp/setup.sh \
-    https://raw.githubusercontent.com/lukaszradziak/prepare-debian-sandbox/main/setup.sh && \
-  bash /tmp/setup.sh
-fi
-```
-
-Kreator zapyta o profil **Base**, **Dev** lub **Dev+** i krótko pokaże różnice. Na początku aktualizuje system, a na końcu pokazuje podsumowanie.
-
-## Co instaluje
+CT z Debianem 13, 4 CPU, 4 GB RAM, 2 GB swap, dyskiem 64 GB, DHCP, firewallem Proxmox i `nesting=1`. Dev+ włącza dodatkowo `keyctl=1` dla Dockera. Jeśli szablonu Debiana 13 nie ma na hoście, skrypt pobiera go przez `pveam`. Potem uruchamia CT i instaluje wybrany profil. Po zakończeniu wejdź do niego przez `pct enter ID` lub zaloguj się kluczem SSH jako `dev`.
 
 | Oprogramowanie | Base | Dev | Dev+ |
 | --- | :---: | :---: | :---: |
-| Debian 13: aktualizacja systemu | ✓ | ✓ | ✓ |
-| Git, Git LFS, SSH, curl, wget | ✓ | ✓ | ✓ |
+| Aktualizacja Debiana 13, Git, Git LFS, SSH, curl, wget | ✓ | ✓ | ✓ |
 | htop, btop, tmux, nano, vim | ✓ | ✓ | ✓ |
-| jq, ripgrep, `fdfind`, tree | ✓ | ✓ | ✓ |
-| Narzędzia sieciowe, użytkownik `dev` z kluczem SSH | ✓ | ✓ | ✓ |
-| Ping bez uprawnień root (`ping_group_range`) | ✓ | ✓ | ✓ |
+| jq, ripgrep, `fdfind`, tree, narzędzia sieciowe | ✓ | ✓ | ✓ |
+| Użytkownik `dev` z kluczem SSH, ping bez root | ✓ | ✓ | ✓ |
 | NVM, Node.js LTS, npm, npx | — | ✓ | ✓ |
 | Python, pip, venv, pipx, uv | — | ✓ | ✓ |
 | GCC, G++, Make, CMake | — | ✓ | ✓ |
-| Codex CLI, Claude Code CLI | — | ✓ | ✓ |
-| Gemini CLI, OpenCode, pi | — | ✓ | ✓ |
-| T3 Code CLI (`t3`) | — | ✓ | ✓ |
+| Codex, Claude Code, Gemini CLI, OpenCode, pi, T3 Code | — | ✓ | ✓ |
 | Docker Engine i Compose | — | — | ✓ |
 
-Konto `dev` loguje się skopiowanym kluczem SSH; logowanie hasłem jest zablokowane. Nie należy do grup `sudo` ani `docker`. W profilu Dev+ Docker działa z konta `root` w CT i może wymagać włączenia `nesting` w ustawieniach Proxmox.
+W Dev+ Docker działa z konta `root` w CT; `dev` nie należy do grupy `docker`.
 
-Przykład tworzenia CT przydziela 4 GB RAM, zgodnie z [zaleceniem Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/installation.mdx).
+## Alternatywnie: istniejący CT
+
+Jeśli masz już CT z Debianem 13, możesz pominąć tworzenie kontenera i uruchomić w nim samo `setup.sh` jako `root`:
+
+```bash
+apt-get update && apt-get install -y curl && \
+curl -fsSLo /tmp/setup.sh \
+  https://raw.githubusercontent.com/lukaszradziak/prepare-debian-sandbox/main/setup.sh && \
+bash /tmp/setup.sh
+```
+
+Skrypt zapyta o profil. Wymaga klucza SSH w `/root/.ssh/authorized_keys`, który skopiuje użytkownikowi `dev`. Nie uruchamiaj go na hoście Proxmox.
